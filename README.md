@@ -20,7 +20,9 @@ Open `index.html` in a browser. No build step.
 Settings → Pages → Source: *Deploy from a branch* → `main` / `(root)`.
 
 ## Notes
-
+ahan 
 - Both models depend mostly on length, so repetitive or common passwords can score high. The page shows a separate advisory note for the obvious cases.
 - `scripts/extract_h5_weights.py` shows how the weights were read from the `.h5` file without TensorFlow.
 - Only load `.pkl` files you trust: pickle can execute code on load.
+=======
+
