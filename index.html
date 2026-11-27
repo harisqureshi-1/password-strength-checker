@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Password strength checker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef1f6; --surface:#ffffff; --ink:#14213d; --muted:#5b6785; --line:#d6dcea;
+  --weak:#d9432b; --medium:#c98512; --strong:#14877a;
+  --weak-bg:#fde9e5; --medium-bg:#fcf0d9; --strong-bg:#dcf3ef;
+  --t-upper:#5b4fd6; --t-lower:#14213d; --t-digit:#0b7fa8; --t-sym:#c2410c;
+  --accent:var(--ink); --accent-ink:#fff; --shadow:0 1px 2px rgba(20,33,61,.06),0 12px 32px -12px rgba(20,33,61,.18);
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1424; --surface:#161e33; --ink:#eaeefb; --muted:#97a3c4; --line:#27314f;
+    --weak:#ff7a62; --medium:#f2b24a; --strong:#44d1bf;
+    --weak-bg:#3a1f23; --medium-bg:#3a2e17; --strong-bg:#143a3a;
+    --t-upper:#a79cff; --t-lower:#eaeefb; --t-digit:#5cc8ee; --t-sym:#ff9f6b;
+    --accent:#eaeefb; --accent-ink:#0e1424; --shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px -16px rgba(0,0,0,.6);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1424; --surface:#161e33; --ink:#eaeefb; --muted:#97a3c4; --line:#27314f;
+  --weak:#ff7a62; --medium:#f2b24a; --strong:#44d1bf;
+  --weak-bg:#3a1f23; --medium-bg:#3a2e17; --strong-bg:#143a3a;
+  --t-upper:#a79cff; --t-lower:#eaeefb; --t-digit:#5cc8ee; --t-sym:#ff9f6b;
+  --accent:#eaeefb; --accent-ink:#0e1424; --shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px -16px rgba(0,0,0,.6);
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+main{max-width:720px;margin:0 auto;padding:56px 20px 48px}
+h1{font:800 clamp(34px,6vw,52px)/1.02 "Bricolage Grotesque",Figtree,system-ui,sans-serif;letter-spacing:-.025em;margin:0 0 12px}
+.lede{color:var(--muted);margin:0 0 32px;max-width:52ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:24px}
+label.field{display:block;font-weight:600;font-size:14px;margin-bottom:8px}
+.input-row{display:flex;gap:8px}
+.input-wrap{position:relative;flex:1}
+input#pw{width:100%;font:500 20px/1 Figtree,system-ui,sans-serif;padding:18px 16px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);letter-spacing:.02em;transition:border-color .2s}
+input#pw:focus{outline:none;border-color:var(--accent)}
+input#pw::placeholder{color:var(--muted);opacity:.7}
+button{font:600 14px Figtree,system-ui,sans-serif;cursor:pointer;border-radius:12px;border:2px solid var(--line);background:var(--surface);color:var(--ink);padding:0 16px;min-height:54px}
+button:hover{border-color:var(--muted)}
+:focus-visible{outline:3px solid var(--t-upper);outline-offset:2px}
+
+.verdict{margin:28px 0 14px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.verdict .word{font:800 clamp(44px,10vw,72px)/1 "Bricolage Grotesque",Figtree,sans-serif;letter-spacing:-.03em;transition:color .25s}
+.verdict .sub{color:var(--muted);font-size:15px}
+.meter{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:24px}
+.meter i{height:10px;border-radius:99px;background:var(--line);transition:background .25s}
+[data-level="0"] .word{color:var(--weak)} [data-level="1"] .word{color:var(--medium)} [data-level="2"] .word{color:var(--strong)}
+[data-level="0"] .meter i:nth-child(-n+1){background:var(--weak)}
+[data-level="1"] .meter i:nth-child(-n+2){background:var(--medium)}
+[data-level="2"] .meter i{background:var(--strong)}
+[data-level="-1"] .word{color:var(--muted)}
+
+.sect-title{font:700 15px "Bricolage Grotesque",Figtree,sans-serif;margin:0 0 4px}
+.sect-note{color:var(--muted);font-size:14px;margin:0 0 12px}
+.tiles{display:flex;flex-wrap:wrap;gap:4px;min-height:42px;align-items:center}
+.tile{width:30px;height:38px;display:grid;place-items:center;border-radius:8px;font:600 16px Figtree,sans-serif;border:2px solid currentColor;animation:pop .18s ease-out}
+@keyframes pop{from{transform:scale(.7);opacity:0}to{transform:none;opacity:1}}
+.tile.u{color:var(--t-upper)} .tile.l{color:var(--t-lower);opacity:.85} .tile.d{color:var(--t-digit)} .tile.s{color:var(--t-sym)}
+.tile.more{border-style:dashed;width:auto;padding:0 10px;color:var(--muted)}
+.empty{color:var(--muted);font-size:14px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:13px;color:var(--muted)}
+.legend b{display:inline-block;width:12px;height:12px;border-radius:4px;border:2px solid currentColor;vertical-align:-1px;margin-right:6px}
+.legend .u b{color:var(--t-upper)} .legend .l b{color:var(--t-lower)} .legend .d b{color:var(--t-digit)} .legend .s b{color:var(--t-sym)}
+
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:24px}
+.stat{background:var(--bg);border-radius:12px;padding:10px 12px}
+.stat span{display:block;font-size:12px;color:var(--muted)}
+.stat strong{font:700 24px/1.2 "Bricolage Grotesque",Figtree,sans-serif}
+
+.divider{border:0;border-top:1px solid var(--line);margin:28px 0}
+.seg{display:inline-grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:12px;padding:4px;gap:4px;width:100%;margin-bottom:16px}
+.seg button{min-height:44px;border:0;background:transparent;color:var(--muted);border-radius:9px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(20,33,61,.2)}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:70px 1fr 48px;align-items:center;gap:10px;font-size:14px}
+.bar .track{height:12px;background:var(--bg);border-radius:99px;overflow:hidden}
+.bar .fill{height:100%;width:0;border-radius:99px;transition:width .35s cubic-bezier(.2,.8,.2,1)}
+.bar:nth-child(1) .fill{background:var(--weak)} .bar:nth-child(2) .fill{background:var(--medium)} .bar:nth-child(3) .fill{background:var(--strong)}
+.bar .pct{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.model-note{font-size:13px;color:var(--muted);margin:12px 0 0}
+
+.heads-up{display:none;margin-top:20px;padding:14px 16px;border-radius:12px;background:var(--medium-bg);font-size:14px}
+.heads-up.show{display:block}
+.heads-up strong{display:block;margin-bottom:2px}
+.privacy{margin:24px 4px 0;font-size:13px;color:var(--muted);text-align:center}
+@media (max-width:560px){
+  main{padding-top:36px}.stats{grid-template-columns:repeat(3,1fr)}.tile{width:26px;height:34px;font-size:14px}
+  .bar{grid-template-columns:62px 1fr 44px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>How strong is your password?</h1>
+  <p class="lede">Type a password and a trained model will rate it weak, medium or strong. Everything runs in this page, so nothing you type is sent anywhere.</p>
+
+  <section class="card" id="app" data-level="-1">
+    <label class="field" for="pw">Password</label>
+    <div class="input-row">
+      <div class="input-wrap"><input id="pw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Start typing…"></div>
+      <button id="toggle" type="button" aria-pressed="false">Show</button>
+    </div>
+
+    <div class="verdict" aria-live="polite">
+      <span class="word" id="word">—</span>
+      <span class="sub" id="sub">Waiting for a password</span>
+    </div>
+    <div class="meter" aria-hidden="true"><i></i><i></i><i></i></div>
+
+    <h2 class="sect-title">What the model sees</h2>
+    <p class="sect-note">Each character is counted by type.</p>
+    <div class="tiles" id="tiles"><span class="empty">Your characters will appear here.</span></div>
+    <div class="legend"><span class="u"><b></b>Uppercase</span><span class="l"><b></b>Lowercase</span><span class="d"><b></b>Digit</span><span class="s"><b></b>Symbol</span></div>
+
+    <div class="stats">
+      <div class="stat"><span>Length</span><strong id="f0">0</strong></div>
+      <div class="stat"><span>Uppercase</span><strong id="f1">0</strong></div>
+      <div class="stat"><span>Lowercase</span><strong id="f2">0</strong></div>
+      <div class="stat"><span>Digits</span><strong id="f3">0</strong></div>
+      <div class="stat"><span>Symbols</span><strong id="f4">0</strong></div>
+    </div>
+
+    <div class="heads-up" id="headsup" role="note"><strong>Worth knowing</strong><span id="headsup-text"></span></div>
+
+    <hr class="divider">
+    <h2 class="sect-title">Model</h2>
+    <p class="sect-note">Both of your files are included. Switch to compare them.</p>
+    <div class="seg" role="group" aria-label="Choose model">
+      <button type="button" data-model="nn" aria-pressed="true">Neural network (.h5)</button>
+      <button type="button" data-model="tree" aria-pressed="false">Decision tree (.pkl)</button>
+    </div>
+    <div class="bars" id="bars">
+      <div class="bar"><span>Weak</span><div class="track"><div class="fill"></div></div><span class="pct">0%</span></div>
+      <div class="bar"><span>Medium</span><div class="track"><div class="fill"></div></div><span class="pct">0%</span></div>
+      <div class="bar"><span>Strong</span><div class="track"><div class="fill"></div></div><span class="pct">0%</span></div>
+    </div>
+    <p class="model-note" id="modelnote"></p>
+  </section>
+  <p class="privacy">Your password never leaves your device.</p>
+</main>
+
+<script>
+const NN = {"mean":[9.990811,0.792884,5.969735,3.181972,0.046213],"var":[7.948346,5.207276,5.662605,4.001378,0.115504],"layers":[{"W":[[0.408595,-0.022079,-0.508809,0.211123,-0.402513,0.421839,0.718283,-0.082508,0.327689,0.153449,-0.427114,-0.43589,0.80925,-0.095644,0.326733,0.716527,-0.829038,0.413692,0.013991,-0.909324,-0.187553,0.313397,0.247411,0.199021,0.442514,-0.921934,0.086377,0.08963,0.44979,-0.699297,0.029442,0.476988],[-0.650116,-0.295367,-0.486117,-0.488166,-0.123642,-0.605156,0.329581,0.263183,-0.253159,-0.048266,-0.278029,-0.141709,0.586072,-0.514018,0.110861,0.026312,-0.719575,0.517698,0.123482,-0.557349,-0.437499,-0.669463,0.112059,0.577627,-0.054233,-0.705547,-0.643101,-0.551989,0.371232,0.351443,-0.450373,0.366557],[0.261406,0.524503,-0.375286,0.003923,0.537925,0.461917,0.354367,0.499016,0.282932,-0.393304,0.099177,-0.733292,0.623986,0.46947,0.220847,-0.024533,-0.568238,0.709741,-0.384142,-0.350237,-0.033622,-0.037791,0.45754,0.447952,0.25584,-0.295826,0.160297,0.398021,0.359388,-0.669876,0.673476,-0.416176],[0.218224,0.433749,-0.460862,-0.164137,0.305925,0.397035,0.314409,-0.145016,-0.154681,0.445459,-0.316865,-0.106177,0.549118,0.117171,0.090016,0.184196,-0.315042,0.591057,0.001997,-0.551868,0.359792,-0.229025,-0.352068,0.030664,-0.026062,-0.618677,-0.048845,0.339587,0.358191,-0.28876,0.492389,-0.354048],[0.045224,-0.513679,0.207551,-0.389161,0.051828,0.072808,-0.319058,-0.510979,0.067274,-0.023807,0.340581,-0.412441,-0.432712,-0.742589,0.25331,0.320776,0.212653,0.132396,-0.042087,0.382077,-0.658946,-0.508313,0.0492,0.50464,-0.591288,-0.536752,-0.497899,-0.524304,0.162313,-0.363796,0.153863,0.346732]],"b":[0.420913,0.269773,-0.102742,0.323626,0.356778,0.608859,-0.206044,0.111827,-0.150566,0.554697,0.484224,0.407323,-0.20718,0.507622,0.932572,-0.311426,-0.319957,-0.551081,0.155577,-0.415893,0.267603,0.372451,0.444767,-0.015764,0.2897,-0.200312,0.307033,0.180126,-0.441609,-0.288855,0.42739,0.307988]},{"W":[[0.088866,0.139731,0.167735,0.355535,0.388705,0.01377,0.393503,-0.394915,0.145776,0.050884,-0.003432,0.243656,0.197146,0.287185,-0.090032,-0.838533],[-0.354092,0.499187,-0.278839,0.231512,0.388068,0.69449,0.333208,-0.092582,0.471831,0.384878,0.166172,0.128979,0.171694,0.232635,-0.212924,-1.23976],[0.683376,-0.00415,-0.261289,-0.478875,-0.582415,-0.484666,-0.580481,0.249303,-0.377402,0.431783,0.172391,0.123165,0.333708,0.277875,-0.428674,0.378352],[-0.237997,-0.309454,0.178536,-0.076967,0.502558,0.38127,0.589629,0.036455,0.244505,0.534913,0.403884,0.400017,0.421454,-0.416588,-0.307225,-0.171438],[-0.145934,0.006606,0.011324,-0.219333,0.451876,0.128655,0.703788,-0.242544,0.145396,0.218044,0.496723,0.604197,0.554415,-0.231195,-0.146838,-0.35333],[-0.432881,0.193127,0.222113,0.509809,0.355829,0.318535,0.086155,-0.311085,0.416898,-0.043347,-0.063114,0.590957,-0.270576,0.544478,-0.170431,-2.219531],[0.068403,0.198307,0.095174,0.452792,-0.261635,-0.208405,-0.456173,-0.098874,0.362067,-0.374263,-0.617917,-0.929306,-0.268687,0.434935,-0.143626,-0.144446],[0.218835,0.615821,-0.349815,0.431508,-0.148761,0.094854,0.08604,-0.072603,0.203605,-0.118803,-0.040604,-0.219213,0.4142,-0.021563,-0.001322,0.235874],[-0.396227,-0.011199,-0.100222,0.018637,-0.076104,0.367692,0.08592,-0.16566,-0.111578,-0.198962,-0.113315,0.080144,0.120984,0.539568,-0.183131,-0.123103],[-0.434605,-0.04234,-0.18052,-0.327404,0.205796,0.60698,0.629014,-0.472997,0.514301,0.589394,0.551206,-0.093746,0.511812,-0.086895,0.169118,-0.015829],[-0.108669,-0.437363,-0.085748,-0.218444,0.196717,0.220644,-0.128845,0.452169,0.153636,0.387001,0.400809,0.140892,0.436503,-0.370477,0.055126,0.286066],[0.300073,-0.070997,0.138133,-0.914133,0.12541,-0.017996,0.560224,0.354011,0.072737,0.176704,0.231812,0.4274,0.100262,-0.455999,-0.214039,0.52493],[-0.302141,0.429905,-0.22817,0.527497,-0.215377,0.041944,-0.768146,0.196924,0.094331,-0.203954,-0.234334,-0.518601,-0.177236,0.448785,-0.089478,-0.522253],[-0.574262,-0.20573,-0.274494,-0.374588,0.356533,0.743591,0.246313,-0.687511,0.029796,0.017608,0.469439,0.232346,0.396902,-0.206482,-0.015902,-0.476098],[-0.597669,-0.072808,-0.242515,0.139766,0.070208,0.651969,0.388965,-0.377718,0.736161,0.458918,0.080006,0.592841,0.105182,0.3182,-0.12583,-0.600381],[0.134646,0.460685,0.034503,0.671492,-0.473837,0.013224,0.136066,-0.393768,-0.030681,-0.319795,-0.26175,-0.073369,0.024514,0.075622,0.325476,0.150685],[0.772371,-0.435299,0.016846,-0.263728,-0.503228,-0.162347,-0.45336,0.580696,-0.3877,0.337122,-0.121927,-0.320539,0.430506,-0.215503,-0.166063,0.767358],[-0.383561,0.822629,0.314142,1.082698,-0.625708,-0.37517,-0.900623,-0.06455,-0.25723,-0.957964,-0.793185,-0.683043,-0.467398,1.212116,0.195867,-0.15413],[0.009603,-0.103917,-0.254467,0.118461,0.090185,-0.071342,0.336613,-0.223744,0.210357,-0.065285,0.410595,-0.1112,0.525283,-0.187601,0.351651,0.053444],[0.298298,-0.175186,-0.083185,-0.117036,-0.351493,-0.369809,-0.782217,0.695626,-0.29113,0.14778,0.022107,0.060486,-0.034521,-0.072247,0.128177,0.518967],[-0.04673,-0.056841,-0.118944,-0.206819,0.269354,0.402414,-0.178796,-0.005952,0.125634,0.272686,0.430611,0.39095,0.211325,-0.018275,0.056936,0.089305],[-0.02661,-0.534568,-0.117593,-0.526694,0.290818,0.151068,0.346086,-0.474737,0.711767,0.546557,0.522627,0.462648,0.089321,-0.770608,0.149301,-0.154632],[-0.450089,0.089578,-0.253875,-0.023007,0.102791,0.471197,0.04856,-0.080012,0.120794,0.234461,0.239724,0.349381,0.190392,0.126727,-0.124382,0.019258],[0.110421,0.516067,0.011255,0.563676,-0.244261,0.306085,0.161374,-0.59195,-0.02766,0.035312,0.132374,0.122833,-0.286734,0.571538,0.271063,-0.17554],[-0.287352,0.485574,-0.208667,0.482355,0.477395,0.095826,-0.124714,-0.070907,0.191506,0.271632,0.005045,0.181048,-0.469445,0.482352,0.112828,-1.019689],[0.453211,-0.590967,0.282608,-0.448897,0.090573,-0.603516,-0.156859,0.700461,-0.469579,0.015131,-0.201756,-0.554352,-0.167228,-0.217576,-0.19295,0.972392],[0.057932,-0.790066,-0.235167,-0.222024,0.512359,0.267214,0.661504,-0.190779,0.593207,0.463137,0.345468,0.536369,0.196865,-0.499147,0.302342,-0.030931],[-0.392362,-0.121888,0.012441,-0.007981,0.110037,0.522641,0.282658,-0.45073,0.319854,-0.23423,-0.109979,0.09393,-0.179524,0.360927,0.279698,-1.556237],[-0.102604,0.261046,-0.212612,0.457952,-0.416721,-0.076002,-0.476241,-0.312637,-0.018085,-0.588684,-0.373678,-0.367336,-0.299345,0.403767,-0.202774,-0.535695],[0.566756,0.368688,-0.30045,0.085996,-0.605861,0.056576,0.042853,0.336158,-0.044166,0.349175,-0.024981,-0.702868,0.563027,-0.457035,0.198417,0.500996],[-0.440127,-0.138092,-0.364135,0.114738,0.496716,0.306442,0.717821,-0.221999,0.511172,0.165443,0.098613,0.229129,0.10715,0.19028,0.147436,-1.080381],[0.046486,-0.062589,0.164436,-0.111607,-0.115124,0.012389,0.305875,-0.306097,0.575986,0.122383,0.15714,0.134797,-0.062324,0.284028,-0.10718,-0.731198]],"b":[-0.22063,-0.131753,-0.019932,-0.223533,0.151828,0.390382,0.415733,-0.2074,0.325019,0.237106,0.40734,0.376954,0.255478,-0.341842,-0.063951,-0.097935]},{"W":[[0.897477,-0.497922,-0.353043],[-0.865808,-0.626384,0.932718],[-0.462978,-0.087519,-0.46668],[-0.578143,-0.610504,0.560076],[-0.472903,0.834282,-0.170034],[-0.742959,0.287425,-0.008089],[-0.80889,0.567484,-0.544038],[1.07331,-1.028741,-0.516082],[-1.090025,0.782836,0.397069],[0.262734,0.764018,-0.766879],[-0.007646,0.89143,-1.40074],[-0.404334,1.163811,-0.22514],[0.260186,0.370981,-0.701608],[-0.576602,-0.253305,1.041383],[-0.550774,-0.387767,0.198275],[1.046626,-1.304871,0.230312]],"b":[-0.135334,0.147804,-0.155957]}]};
+const LABELS = ["Weak","Medium","Strong"];
+const SUBS = ["Easy to guess or crack","Decent, but could be better","Hard to crack"];
+const NOTES = {
+  nn: "Neural network: 5 inputs, 32 and 16 hidden units, 3 outputs, with softmax confidence.",
+  tree: "Decision tree: splits on length only. 7 or fewer characters is weak, 8 to 13 is medium, 14 or more is strong."
+};
+const COMMON = ["password","123456","12345678","qwerty","letmein","welcome","admin","iloveyou","abc123","monkey","dragon","111111"];
+
+function features(p){
+  let u=0,l=0,d=0,s=0;
+  for(const c of p){
+    if(/[A-Z]/.test(c))u++; else if(/[a-z]/.test(c))l++; else if(/[0-9]/.test(c))d++; else s++;
+  }
+  return [p.length,u,l,d,s];
+}
+function predictNN(f){
+  let x=f.map((v,i)=>(v-NN.mean[i])/Math.max(Math.sqrt(NN.var[i]),1e-7));
+  NN.layers.forEach((L,li)=>{
+    const out=L.b.map((b,j)=>{let s=b;for(let i=0;i<x.length;i++)s+=x[i]*L.W[i][j];return s});
+    x = li<2 ? out.map(v=>Math.max(0,v)) : out;
+  });
+  const m=Math.max(...x), e=x.map(v=>Math.exp(v-m)), sum=e.reduce((a,b)=>a+b,0);
+  return e.map(v=>v/sum);
+}
+function predictTree(f){
+  const n=f[0], k = n<=7.5 ? 0 : (n<=13.5 ? 1 : 2);
+  return [0,1,2].map(i=>i===k?1:0);
+}
+
+let model="nn";
+const $=id=>document.getElementById(id);
+const pw=$("pw");
+
+function render(){
+  const p=pw.value, f=features(p), app=$("app");
+  f.forEach((v,i)=>$("f"+i).textContent=v);
+
+  const tiles=$("tiles"); tiles.textContent="";
+  if(!p){
+    const e=document.createElement("span");e.className="empty";e.textContent="Your characters will appear here.";tiles.appendChild(e);
+  }else{
+    const chars=[...p], MAX=32;
+    chars.slice(0,MAX).forEach(c=>{
+      const t=document.createElement("span");
+      t.className="tile "+(/[A-Z]/.test(c)?"u":/[a-z]/.test(c)?"l":/[0-9]/.test(c)?"d":"s");
+      t.textContent=$("toggle").getAttribute("aria-pressed")==="true"?c:"•";
+      tiles.appendChild(t);
+    });
+    if(chars.length>MAX){const m=document.createElement("span");m.className="tile more";m.textContent="+"+(chars.length-MAX);tiles.appendChild(m)}
+  }
+
+  let probs=[0,0,0], level=-1;
+  if(p){
+    probs = model==="nn" ? predictNN(f) : predictTree(f);
+    level = probs.indexOf(Math.max(...probs));
+  }
+  app.dataset.level=level;
+  $("word").textContent = level<0 ? "—" : LABELS[level];
+  $("sub").textContent = level<0 ? "Waiting for a password" : SUBS[level];
+  document.querySelectorAll(".bar").forEach((b,i)=>{
+    b.querySelector(".fill").style.width=(probs[i]*100)+"%";
+    b.querySelector(".pct").textContent=Math.round(probs[i]*100)+"%";
+  });
+  $("modelnote").textContent=NOTES[model];
+
+  // advisory checks (not part of the models)
+  const hu=$("headsup"), lower=p.toLowerCase(), uniq=new Set(p).size;
+  let msg="";
+  if(p && level>=1){
+    if(COMMON.some(w=>lower.includes(w))) msg="This contains a very common password. Attackers try those first, whatever a length-based score says.";
+    else if(p.length>=6 && uniq<=3) msg="This repeats just a few characters. The models only count length and character types, so they can’t see that it’s predictable.";
+    else if(/(.)\1{3,}/.test(p)) msg="A long run of the same character is easy to guess, even though the model counts it as length.";
+  }
+  hu.classList.toggle("show",!!msg); $("headsup-text").textContent=msg;
+}
+
+pw.addEventListener("input",render);
+$("toggle").addEventListener("click",e=>{
+  const b=e.currentTarget, show=b.getAttribute("aria-pressed")!=="true";
+  b.setAttribute("aria-pressed",show); b.textContent=show?"Hide":"Show";
+  pw.type=show?"text":"password"; render();
+});
+document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{
+  model=b.dataset.model;
+  document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  render();
+}));
+render();
+</script>
+</body>
+</html>
